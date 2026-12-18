@@ -29,13 +29,15 @@ RUN usermod -o -u 1000 mysql || true; \
     useradd -m -o -u 1000 -g 1000 appuser || true
 
 WORKDIR /app
-RUN mkdir -p /app /run/mysqld /var/lib/mysql /var/log/mysql \
+RUN mkdir -p /app /tmp/pkg /run/mysqld /var/lib/mysql /var/log/mysql \
       /var/log/apache2 /var/run/apache2 /var/lock/apache2 \
     && curl -fL --retry 3 -o /tmp/hf-kawang.zip \
       https://huggingface.co/spaces/fanpan-instabox-2026/fanpan/resolve/main/hf-kawang.zip \
-    && unzip -o /tmp/hf-kawang.zip -d /app \
-    && rm -f /tmp/hf-kawang.zip \
-    && find /app -maxdepth 3 -name 'entrypoint.sh' -exec chmod +x {} \; \
+    && unzip -o /tmp/hf-kawang.zip -d /tmp/pkg \
+    && SRC=$(find /tmp/pkg -maxdepth 2 -name entrypoint.sh | head -n 1) \
+    && cp -a "$(dirname "$SRC")/." /app/ \
+    && rm -rf /tmp/hf-kawang.zip /tmp/pkg \
+    && chmod +x /app/entrypoint.sh \
     && ls -la /app \
     && chown -R 1000:1000 /app /run/mysqld /var/lib/mysql /var/log/mysql \
          /var/log/apache2 /var/run/apache2 /var/lock/apache2 /etc/apache2 \
@@ -45,4 +47,4 @@ RUN mkdir -p /app /run/mysqld /var/lib/mysql /var/log/mysql \
 
 EXPOSE 7860 10000
 USER 1000
-CMD ["/bin/bash", "-c", "set -x; export PORT=${PORT:-7860}; mkdir -p /run/mysqld /var/run/apache2 /var/lock/apache2 /var/log/apache2 2>/dev/null || true; ENTRY=$(find /app -maxdepth 3 -name entrypoint.sh | head -n 1); if [ -n \"$ENTRY\" ]; then sed -i \"s/7860/$PORT/g\" \"$ENTRY\"; find /app -maxdepth 2 \\( -name '*.conf' -o -name '*.sh' \\) -exec sed -i \"s/7860/$PORT/g\" {} + 2>/dev/null || true; cd \"$(dirname \"$ENTRY\")\" && exec /bin/bash \"$ENTRY\"; else cd /app && exec php -S 0.0.0.0:$PORT -t /app; fi"]
+CMD ["/bin/bash", "-c", "set -x; export PORT=${PORT:-7860}; mkdir -p /run/mysqld /var/run/apache2 /var/lock/apache2 /var/log/apache2 2>/dev/null || true; sed -i \"s/7860/$PORT/g\" /app/entrypoint.sh; find /app -maxdepth 1 \\( -name '*.conf' -o -name '*.sh' \\) -exec sed -i \"s/7860/$PORT/g\" {} + 2>/dev/null || true; cd /app && exec /bin/bash /app/entrypoint.sh"]
